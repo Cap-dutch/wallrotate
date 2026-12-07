@@ -30,6 +30,8 @@ from PySide6.QtWidgets import (
     QMenu,
     QMessageBox,
     QPushButton,
+    QScrollArea,
+    QSizePolicy,
     QSlider,
     QSpinBox,
     QSystemTrayIcon,
@@ -355,7 +357,18 @@ class ScreenTab(QWidget):
         self._load_from_profile()
 
     def _build_ui(self) -> None:
-        root = QVBoxLayout(self)
+        # todo el contenido va en un area con scroll: en pantallas de baja
+        # resolucion los controles ya no se aplastan, se desplaza la vista
+        content = QWidget()
+        root = QVBoxLayout(content)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setWidget(content)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addWidget(scroll)
 
         info = QLabel(f"<b>{self.screen.name}</b> — {self.screen.width}x{self.screen.height}")
         root.addWidget(info)
@@ -459,11 +472,23 @@ class ScreenTab(QWidget):
 
         self.preview_label = QLabel()
         self.preview_label.setAlignment(Qt.AlignCenter)
-        self.preview_label.setMinimumHeight(200)
+        self.preview_label.setMinimumHeight(220)
+        self.preview_label.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.MinimumExpanding)
         self.preview_label.setStyleSheet("background: #111; border: 1px solid #333;")
         root.addWidget(self.preview_label)
 
         root.addStretch()
+
+        # alturas minimas para que combos/sliders/spins no se vean cortados
+        # cuando Qt los comprime (monitores de baja resolucion o DPI chico)
+        row_h = max(30, self.fontMetrics().height() + 14)
+        for kind in (QComboBox, QSpinBox, QLineEdit, QPushButton, QSlider):
+            for w in content.findChildren(kind):
+                w.setMinimumHeight(row_h)
+        for w in content.findChildren(QCheckBox):
+            w.setMinimumHeight(row_h - 6)
+        cform.setVerticalSpacing(8)
+        form.setVerticalSpacing(8)
 
     def _on_source_changed(self, text: str) -> None:
         is_collage = SOURCE_KEYS.get(text) == "collage"
@@ -675,7 +700,9 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("WallRotate")
-        self.resize(720, 640)
+        avail = QApplication.primaryScreen().availableGeometry()
+        self.resize(min(760, int(avail.width() * 0.9)), min(780, int(avail.height() * 0.9)))
+        self.setMinimumSize(520, 420)
         self.setWindowIcon(_app_icon())
         self._really_quit = False
         is_first_run = not CONFIG_PATH.exists()
