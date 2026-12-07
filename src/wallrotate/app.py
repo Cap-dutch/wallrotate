@@ -485,13 +485,23 @@ class ScreenTab(QWidget):
 
     @staticmethod
     def _pair_row(*pairs) -> QHBoxLayout:
-        """Varios (etiqueta, widget) en una sola linea; etiqueta None = solo el widget."""
+        """Varios (etiqueta, widget) en una linea; cada etiqueta va sobre su control
+        para que la fila sea angosta y no desborde en ventanas chicas.
+        etiqueta None = solo el widget (alineado abajo)."""
         row = QHBoxLayout()
+        row.setSpacing(16)
         for label, widget in pairs:
+            col = QVBoxLayout()
+            col.setSpacing(2)
             if label:
-                row.addWidget(QLabel(label))
-            row.addWidget(widget, 1 if isinstance(widget, (QSlider, QComboBox)) else 0)
-            row.addSpacing(12)
+                col.addWidget(QLabel(label))
+            elif len(pairs) > 1:
+                col.addStretch()
+            col.addWidget(widget)
+            if isinstance(widget, QComboBox):
+                widget.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+                widget.setMinimumContentsLength(8)
+            row.addLayout(col, 1 if isinstance(widget, (QSlider, QComboBox)) else 0)
         return row
 
     def _on_source_changed(self, text: str) -> None:
