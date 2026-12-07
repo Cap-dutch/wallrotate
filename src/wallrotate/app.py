@@ -394,52 +394,45 @@ class ScreenTab(QWidget):
         self.interval_spin = QSpinBox()
         self.interval_spin.setRange(1, 1440)
         self.interval_spin.setSuffix(" min")
-        form.addRow("Cambiar cada:", self.interval_spin)
 
         self.fill_combo = QComboBox()
         self.fill_combo.addItems(FILL_LABELS.values())
-        form.addRow("Ajuste de imagen:", self.fill_combo)
+        form.addRow(self._pair_row(("Cambiar cada:", self.interval_spin), ("Ajuste de imagen:", self.fill_combo)))
 
         root.addLayout(form)
 
         self.collage_box = QGroupBox("Parametros del collage")
         cform = QFormLayout(self.collage_box)
 
+        # --- fotos: cantidad, tamano, rotacion ---
         self.max_photos_spin = QSpinBox()
         self.max_photos_spin.setRange(2, 20)
-        cform.addRow("Cantidad de fotos:", self.max_photos_spin)
+        self.scale_slider = QSlider(Qt.Horizontal)
+        self.scale_slider.setRange(5, 100)
+        cform.addRow(self._pair_row(("Cantidad de fotos:", self.max_photos_spin), ("Tamano de cada foto (%):", self.scale_slider)))
 
         self.rotation_slider = QSlider(Qt.Horizontal)
         self.rotation_slider.setRange(0, 40)
-        cform.addRow("Rotacion maxima (grados):", self.rotation_slider)
-
-        self.shadow_check = QCheckBox("Sombra")
-        cform.addRow("", self.shadow_check)
-
-        self.border_check = QCheckBox("Marco tipo polaroid")
-        cform.addRow("", self.border_check)
-
-        self.scale_slider = QSlider(Qt.Horizontal)
-        self.scale_slider.setRange(5, 100)
-        cform.addRow("Tamano de cada foto (%):", self.scale_slider)
-
-        self.fit_combo = QComboBox()
-        self.fit_combo.addItems(FIT_LABELS.values())
-        cform.addRow("Foto dentro del marco:", self.fit_combo)
-
         self.spacing_slider = QSlider(Qt.Horizontal)
         self.spacing_slider.setRange(0, 150)
-        cform.addRow("Separacion minima entre fotos (%):", self.spacing_slider)
+        cform.addRow(self._pair_row(("Rotacion maxima (grados):", self.rotation_slider), ("Separacion minima (%):", self.spacing_slider)))
 
+        # --- estilo de cada foto: sombra, marco, ajuste dentro del marco ---
+        self.shadow_check = QCheckBox("Sombra")
+        self.border_check = QCheckBox("Marco tipo polaroid")
+        self.fit_combo = QComboBox()
+        self.fit_combo.addItems(FIT_LABELS.values())
+        cform.addRow(self._pair_row((None, self.shadow_check), (None, self.border_check), ("Foto dentro del marco:", self.fit_combo)))
+
+        # --- fondo y distribucion ---
         self.background_combo = QComboBox()
         self.background_combo.addItems(["blurred", "solid"])
-        cform.addRow("Fondo:", self.background_combo)
-
         self.layout_combo = QComboBox()
         self.layout_combo.addItems(LAYOUT_LABELS.values())
         self.layout_combo.currentTextChanged.connect(self._on_layout_changed)
-        cform.addRow("Distribucion de fotos:", self.layout_combo)
+        cform.addRow(self._pair_row(("Fondo:", self.background_combo), ("Distribucion de fotos:", self.layout_combo)))
 
+        # --- opciones propias de cada distribucion (se muestran segun la elegida) ---
         self.band_top_slider = QSlider(Qt.Horizontal)
         self.band_top_slider.setRange(10, 90)
         cform.addRow("Banda superior (%):", self.band_top_slider)
@@ -489,6 +482,17 @@ class ScreenTab(QWidget):
             w.setMinimumHeight(row_h - 6)
         cform.setVerticalSpacing(8)
         form.setVerticalSpacing(8)
+
+    @staticmethod
+    def _pair_row(*pairs) -> QHBoxLayout:
+        """Varios (etiqueta, widget) en una sola linea; etiqueta None = solo el widget."""
+        row = QHBoxLayout()
+        for label, widget in pairs:
+            if label:
+                row.addWidget(QLabel(label))
+            row.addWidget(widget, 1 if isinstance(widget, (QSlider, QComboBox)) else 0)
+            row.addSpacing(12)
+        return row
 
     def _on_source_changed(self, text: str) -> None:
         is_collage = SOURCE_KEYS.get(text) == "collage"
