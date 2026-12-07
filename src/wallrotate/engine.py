@@ -69,6 +69,7 @@ def _build_collage(profile: ScreenProfile) -> Path | None:
         max_rotation_deg=profile.collage.max_rotation_deg,
         shadow=profile.collage.shadow,
         border=profile.collage.border,
+        frame_style=profile.collage.frame_style,
         photo_scale=profile.collage.photo_scale,
         photo_fit=profile.collage.photo_fit,
         min_spacing=profile.collage.min_spacing,

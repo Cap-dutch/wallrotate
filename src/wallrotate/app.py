@@ -136,10 +136,18 @@ SOURCE_LABELS = {
 SOURCE_KEYS = {v: k for k, v in SOURCE_LABELS.items()}
 
 FIT_LABELS = {
-    "contain": "Foto completa (fondo blanco a los costados)",
+    "contain": "Foto completa (el marco se adapta a la foto)",
     "cover": "Recortar y llenar el marco",
 }
 FIT_KEYS = {v: k for k, v in FIT_LABELS.items()}
+
+# "none" = sin marco (CollageSettings.border=False); el resto va en frame_style
+FRAME_LABELS = {
+    "none": "Sin marco",
+    "polaroid": "Polaroid",
+    "corners": "Esquinas cortadas",
+}
+FRAME_KEYS = {v: k for k, v in FRAME_LABELS.items()}
 
 FILL_LABELS = {
     "rellenar": "Rellenar (recorta)",
@@ -419,10 +427,11 @@ class ScreenTab(QWidget):
 
         # --- estilo de cada foto: sombra, marco, ajuste dentro del marco ---
         self.shadow_check = QCheckBox("Sombra")
-        self.border_check = QCheckBox("Marco tipo polaroid")
+        self.frame_combo = QComboBox()
+        self.frame_combo.addItems(FRAME_LABELS.values())
         self.fit_combo = QComboBox()
         self.fit_combo.addItems(FIT_LABELS.values())
-        cform.addRow(self._pair_row((None, self.shadow_check), (None, self.border_check), ("Foto dentro del marco:", self.fit_combo)))
+        cform.addRow(self._pair_row((None, self.shadow_check), ("Marco:", self.frame_combo), ("Foto dentro del marco:", self.fit_combo)))
 
         # --- fondo y distribucion ---
         self.background_combo = QComboBox()
@@ -541,7 +550,8 @@ class ScreenTab(QWidget):
         self.max_photos_spin.setValue(p.collage.max_photos)
         self.rotation_slider.setValue(int(p.collage.max_rotation_deg))
         self.shadow_check.setChecked(p.collage.shadow)
-        self.border_check.setChecked(p.collage.border)
+        frame_key = p.collage.frame_style if p.collage.border else "none"
+        self.frame_combo.setCurrentText(FRAME_LABELS.get(frame_key, FRAME_LABELS["polaroid"]))
         self.scale_slider.setValue(int(p.collage.photo_scale * 100))
         self.fit_combo.setCurrentText(FIT_LABELS.get(p.collage.photo_fit, FIT_LABELS["contain"]))
         self.spacing_slider.setValue(int(p.collage.min_spacing * 100))
@@ -566,7 +576,10 @@ class ScreenTab(QWidget):
         p.collage.max_photos = self.max_photos_spin.value()
         p.collage.max_rotation_deg = float(self.rotation_slider.value())
         p.collage.shadow = self.shadow_check.isChecked()
-        p.collage.border = self.border_check.isChecked()
+        frame_key = FRAME_KEYS[self.frame_combo.currentText()]
+        p.collage.border = frame_key != "none"
+        if p.collage.border:
+            p.collage.frame_style = frame_key
         p.collage.photo_scale = self.scale_slider.value() / 100
         p.collage.photo_fit = FIT_KEYS[self.fit_combo.currentText()]
         p.collage.min_spacing = self.spacing_slider.value() / 100
@@ -592,6 +605,7 @@ class ScreenTab(QWidget):
                     max_rotation_deg=profile.collage.max_rotation_deg,
                     shadow=profile.collage.shadow,
                     border=profile.collage.border,
+                    frame_style=profile.collage.frame_style,
                     photo_scale=profile.collage.photo_scale,
                     photo_fit=profile.collage.photo_fit,
                     min_spacing=profile.collage.min_spacing,

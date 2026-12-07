@@ -19,7 +19,8 @@ class CollageSettings:
     max_photos: int = 7
     max_rotation_deg: float = 18.0
     shadow: bool = True
-    border: bool = True
+    border: bool = True  # False = sin marco
+    frame_style: str = "polaroid"  # polaroid | corners
     photo_scale: float = 0.32
     background: str = "blurred"  # "blurred" | "solid"
     photo_fit: str = "contain"  # "contain" = foto completa con fondo blanco | "cover" = recorta y llena el marco

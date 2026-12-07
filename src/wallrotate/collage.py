@@ -9,6 +9,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageEnhance, ImageOps
 
+FRAME_STYLES = ("polaroid", "corners")
+
 LAYOUTS = ("scatter", "bands", "lines_h", "lines_v", "diagonal", "diagonal_rev", "x", "oval")
 
 
@@ -21,7 +23,8 @@ class CollageParams:
     shadow_blur: int = 14
     shadow_opacity: int = 140  # 0-255
     shadow_offset: tuple[int, int] = (10, 14)
-    border: bool = True
+    border: bool = True  # False = sin marco (ignora frame_style)
+    frame_style: str = "polaroid"  # polaroid | corners (sin borde, las 4 esquinas cortadas en diagonal)
     border_width: int = 16
     bottom_border_extra: int = 54  # borde inferior mas grueso, estilo polaroid
     photo_scale: float = 0.32  # ancho de cada foto como fraccion del ancho del canvas
@@ -92,19 +95,47 @@ def _framed_photo(path: Path, content_width: int, content_height: int, params: C
         if params.photo_fit == "cover":
             im = ImageOps.fit(im, (content_width, content_height), method=Image.LANCZOS)
         else:
-            fitted = ImageOps.contain(im, (content_width, content_height), method=Image.LANCZOS)
-            canvas = Image.new("RGB", (content_width, content_height), (250, 250, 248))
-            canvas.paste(fitted, ((content_width - fitted.width) // 2, (content_height - fitted.height) // 2))
-            im = canvas
+            # el marco toma la proporcion real de la foto, sin relleno blanco
+            im = ImageOps.contain(im, (content_width, content_height), method=Image.LANCZOS)
 
     if not params.border:
         return im.convert("RGBA")
 
+    left, top, right, bottom = _frame_margins(params)
+    framed = Image.new("RGB", (im.width + left + right, im.height + top + bottom), (250, 250, 248))
+    framed.paste(im, (left, top))
+    framed = framed.convert("RGBA")
+    if _active_style(params) == "corners":
+        _cut_corners(framed)
+    return framed
+
+
+def _active_style(params: CollageParams) -> str:
+    return params.frame_style if params.frame_style in FRAME_STYLES else "polaroid"
+
+
+def _frame_margins(params: CollageParams) -> tuple[int, int, int, int]:
+    """Margenes (izq, arriba, der, abajo) que agrega el marco alrededor del area de foto."""
+    if not params.border or _active_style(params) == "corners":
+        return (0, 0, 0, 0)
     bw = params.border_width
-    bottom = bw + params.bottom_border_extra
-    framed = Image.new("RGB", (im.width + bw * 2, im.height + bw + bottom), (250, 250, 248))
-    framed.paste(im, (bw, bw))
-    return framed.convert("RGBA")
+    return (bw, bw, bw, bw + params.bottom_border_extra)
+
+
+def _cut_corners(img: Image.Image) -> None:
+    """Corta las 4 esquinas en diagonal (transparentes), como una foto metida en esquineros."""
+    w, h = img.size
+    cut = int(min(w, h) * 0.12)
+    mask = Image.new("L", img.size, 255)
+    draw = ImageDraw.Draw(mask)
+    for pts in (
+        ((0, 0), (cut, 0), (0, cut)),
+        ((w, 0), (w - cut - 1, 0), (w, cut)),
+        ((0, h), (cut, h), (0, h - cut - 1)),
+        ((w, h), (w - cut - 1, h), (w, h - cut - 1)),
+    ):
+        draw.polygon(pts, fill=0)
+    img.putalpha(mask)
 
 
 def _with_shadow(photo: Image.Image, params: CollageParams) -> Image.Image:
@@ -116,8 +147,9 @@ def _with_shadow(photo: Image.Image, params: CollageParams) -> Image.Image:
     layer = Image.new("RGBA", (photo.width + pad * 2, photo.height + pad * 2), (0, 0, 0, 0))
 
     shadow_shape = Image.new("RGBA", photo.size, (0, 0, 0, params.shadow_opacity))
+    shadow_mask = photo.getchannel("A").point(lambda a: a * params.shadow_opacity // 255)
     ox, oy = params.shadow_offset
-    layer.paste(shadow_shape, (pad + ox, pad + oy), shadow_shape)
+    layer.paste(shadow_shape, (pad + ox, pad + oy), shadow_mask)
     layer = layer.filter(ImageFilter.GaussianBlur(params.shadow_blur))
 
     layer.paste(photo, (pad, pad), photo)
@@ -136,12 +168,8 @@ def _layer_size_before_rotation(content_size: tuple[int, int], params: CollagePa
     """Tamano del marco+sombra (sin rotar todavia), calculado analiticamente
     a partir del tamano del area de foto, sin necesidad de renderizar nada."""
     cw, ch = content_size
-    if params.border:
-        bw = params.border_width
-        bottom = bw + params.bottom_border_extra
-        fw, fh = cw + bw * 2, ch + bw + bottom
-    else:
-        fw, fh = cw, ch
+    left, top, right, bottom = _frame_margins(params)
+    fw, fh = cw + left + right, ch + top + bottom
     if params.shadow:
         pad = params.shadow_blur * 3 + max(params.shadow_offset)
         fw, fh = fw + pad * 2, fh + pad * 2
